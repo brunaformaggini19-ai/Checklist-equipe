@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CHECKLIST DIÁRIO - DISTRIBUIÇÃO DE VEÍCULOS</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+:root{
+  --bg:#f5fbf5;
+  --card:#ffffff;
+  --accent:#1E7A46;
+  --accent-2:#16a34a;
+  --muted:#6b7280;
+  --soft:#ecf8ef;
+  --shadow:0 10px 30px rgba(2,62,36,0.07);
+  --radius:12px;
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif}
+html,body{height:100%;margin:0;background:linear-gradient(180deg,#f7fbf7 0%,#eef8ef 100%);color:#072018}
+.container{max-width:1200px;margin:18px auto;padding:20px}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.title{display:flex;flex-direction:column}
+.title h1{margin:0;color:var(--accent);font-size:20px}
+.title p{margin:6px 0 0 0;color:var(--muted);font-size:13px}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.controls input[type="date"]{padding:8px;border-radius:8px;border:1px solid #e6f4ea;background:#fff}
+.controls .filters{display:flex;gap:6px}
+.btn{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:10px;cursor:pointer}
+.btn.secondary{background:#ecfdf3;color:var(--accent);border:1px solid #d1f7d8}
+.summary{margin-top:12px;display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:12px;background:var(--card);
+box-shadow:var(--shadow);border:1px solid #e6f7ea;gap:12px;flex-wrap:wrap;}
+.summary-left{display:flex;align-items:center;gap:14px}
+.summary-left .big{font-weight:700;color:#064e36;font-size:18px}
+.board{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.card{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid #e8f5ea;transition:transform .12s}
+.card:hover{transform:translateY(-6px)}
+.card header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.section-title{font-weight:700;color:#0b5136}
+.tasks{margin-top:12px;display:flex;flex-direction:column;gap:8px;min-height:30px}
+.task{display:flex;align-items:center;gap:10px;padding:8px;border-radius:9px;border:1px solid transparent;cursor:pointer}
+.task:hover{background:var(--soft);border-color:#dff2e2}
+.task.selected{box-shadow:0 0 0 3px rgba(16,185,129,0.08);background:#f4fff7}
+.task input[type="checkbox"]{width:18px;height:18px;accent-color:var(--accent-2);cursor:pointer}
+.task .text{flex:1;font-size:14px}
+.task.done .text{text-decoration:line-through;color:var(--muted)}
+.footer-actions{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.footer-actions .left{display:flex;gap:8px;flex-wrap:wrap}
+.small{font-size:13px;color:var(--muted)}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--accent);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(2,62,36,0.14);display:none}
+.modal-backdrop{position:fixed;inset:0;background:rgba(2,62,36,0.18);display:none;align-items:center;justify-content:center;padding:18px}
+.modal{background:#fff;padding:16px;border-radius:10px;max-width:520px;width:100%;box-shadow:var(--shadow)}
+.modal h3{margin:0 0 8px 0}
+.input,textarea,select{padding:8px;border-radius:8px;border:1px solid #e6f1ea;width:100%}
+textarea{min-height:80px}
+.filter-btn{padding:6px 8px;border-radius:8px;border:1px solid transparent;background:#f0fff6;color:var(--accent);cursor:pointer}
+.filter-btn.active{background:var(--accent);color:#fff;border-color:transparent}
+@media(max-width:640px){.board{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header">
+<div class="title">
+<h1>CHECKLIST DIÁRIO - DISTRIBUIÇÃO DE VEÍCULOS</h1>
+<p>Rotinas diárias — progresso salvo por data no navegador</p>
+</div>
+<div class="controls">
+<input type="date" id="datePicker">
+<div class="filters">
+<button class="filter-btn active" data-filter="all">Todas</button>
+<button class="filter-btn" data-filter="pending">Pendentes</button>
+<button class="filter-btn" data-filter="done">Concluídas</button>
+</div>
+<button id="exportCsv" class="btn">Exportar CSV</button>
+<button id="exportPdf" class="btn secondary">Exportar PDF (diário)</button>
+<button id="exportPdfWeek" class="btn secondary">Exportar PDF (semanal)</button>
+</div>
+</div>
+
+<div class="summary" aria-live="polite">
+<div class="summary-left">
+<div class="small">Resumo diário</div>
+<div class="big" id="summaryCounts">0 / 0</div>
+<div class="small" id="summaryText">concluídas / total</div>
+</div>
+<div class="small">Clique em uma tarefa para selecionar — <strong>Espaço</strong> para marcar/desmarcar • Arraste para reorganizar</div>
+</div>
+
+<main class="board" id="board"></main>
+
+<div class="footer-actions">
+<div class="left">
+<button class="btn" id="addTaskBtn">+ Adicionar tarefa</button>
+<button class="btn" id="editTaskBtn">✎ Editar tarefa</button>
+<button class="btn" id="deleteTaskBtn">🗑 Excluir tarefa</button>
+</div>
+<div class="small">Salvar automático • Histórico por data</div>
+</div>
+</div>
+
+<div id="toast" class="toast"></div>
+<div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+<div class="modal" id="modal">
+<h3 id="modalTitle">Adicionar tarefa</h3>
+<div style="margin-top:8px">
+<label class="small">Seção</label>
+<select id="modalSection" class="input"></select>
+</div>
+<div style="margin-top:8px">
+<label class="small">Descrição da tarefa</label>
+<textarea id="modalText" placeholder="Descreva a tarefa..."></textarea>
+</div>
+<div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+<button id="modalCancel" class="btn secondary">Cancelar</button>
+<button id="modalSave" class="btn">Salvar</button>
+</div>
+</div>
+</div>
+
+<script>
+const LOCAL_PREFIX='checklist_team:';
+let selectedTask=null;
+let currentFilter='all';
+const datePicker=document.getElementById('datePicker');
+const board=document.getElementById('board');
+const toast=document.getElementById('toast');
+const modalBackdrop=document.getElementById('modalBackdrop');
+const modalTitle=document.getElementById('modalTitle');
+const modalSection=document.getElementById('modalSection');
+const modalText=document.getElementById('modalText');
+const modalSave=document.getElementById('modalSave');
+
+const INITIAL_SECTIONS=[
+{key:'LV',title:'LV',tasks:[
+{text:'Elaborar a projeção de cargas',done:false},
+{text:'Conferir as cargas do dia',done:false},
+{text:'Conferir com a lista de agendamento',done:false},
+{text:'Solicitar ajuste da projeção na chave, se necessário',done:false},
+{text:'Abrir as janelas (de carregamento/descarregamento)',done:false},
+{text:'Imprimir as folhas de rosto',done:false},
+{text:'Enviar a projeção no Teams e nos grupos de WhatsApp',done:false},
+{text:'Enviar o e-mail da LV antes das 06:00h',done:false}
+]},
+{key:'POSICAO',title:'POSIÇÃO DE ESTOQUE',tasks:[
+{text:'Realizar o tratamento de estoque no início do turno',done:false},
+{text:'Dar suporte e acompanhar a equipe de Digitação',done:false},
+{text:'Realizar o tratamento de estoque no fim do turno',done:false},
+{text:'Enviar o e-mail (do estoque)',done:false}
+]},
+{key:'EMBARCADOS',title:'EMBARCADOS',tasks:[
+{text:'Solicitar veículos críticos que estão em Betim (após montar as cargas de Betim)',done:false},
+{text:'Solicitar veículos embarcados de Betim e Igarapé (após montar as cargas de Betim)',done:false},
+{text:'Solicitar embarcados DE BETIM',done:false},
+{text:'Solicitar embarcados DE IGARAPÉ',done:false},
+{text:'Enviar o e-mail de embarcados',done:false}
+]},
+{key:'AUTOPORT',title:'AUTOPORT',tasks:[
+{text:'Protocolar as notas JEEP e PEUGEOT',done:false},
+{text:'Enviar o Relatório',done:false}
+]},
+{key:'CRITICOS',title:'CRÍTICOS',tasks:[
+{text:'Elaborar o Relatório',done:false},
+{text:'Solicitar a composição',done:false},
+{text:'Enviar e-mail de críticos',done:false}
+]},
+{key:'EXTRAS',title:'EXTRAS',tasks:[
+{text:'Verificar o e-mail de troca de endereço',done:false},
+{text:'Verificar o e-mail do pátio carreteiro (inclusão de veículos)',done:false},
+{text:'Verificar a LV (lotação/volume) dos pranchões',done:false}
+]}
+];
+
+let sections=JSON.parse(JSON.stringify(INITIAL_SECTIONS));
+
+function storageKey(date){ return LOCAL_PREFIX+date; }
+function saveData(){ if(datePicker.value) localStorage.setItem(storageKey(datePicker.value),JSON.stringify(sections)); }
+function loadData(date){
+if(!date) date=new Date().toISOString().substr(0,10);
+datePicker.value=date;
+const data=localStorage.getItem(storageKey(date));
+if(data) sections=JSON.parse(data);
+else sections=JSON.parse(JSON.stringify(INITIAL_SECTIONS));
+}
+
+function showToast(msg){ toast.textContent=msg; toast.style.display='block'; setTimeout(()=>toast.style.display='none',2000); }
+
+function renderBoard(){
+board.innerHTML='';
+let doneCount=0,totalCount=0;
+sections.forEach(section=>{
+const card=document.createElement('div'); card.className='card';
+const header=document.createElement('header'); const title=document.createElement('div'); title.className='section-title'; title.textContent=section.title; header.appendChild(title); card.appendChild(header);
+const tasksDiv=document.createElement('div'); tasksDiv.className='tasks';
+
+section.tasks.forEach((task,index)=>{
+if(currentFilter==='pending' && task.done) return;
+if(currentFilter==='done' && !task.done) return;
+
+const taskEl=document.createElement('div'); taskEl.className='task';
+if(task.done) taskEl.classList.add('done');
+taskEl.dataset.section=section.key;
+taskEl.dataset.index=index;
+
+const checkbox=document.createElement('input'); checkbox.type='checkbox'; checkbox.checked=task.done;
+checkbox.addEventListener('change',()=>{
+sections.find(s=>s.key===section.key).tasks[index].done=checkbox.checked;
+saveData(); renderBoard();
+});
+
+const span=document.createElement('div'); span.className='text'; span.textContent=task.text;
+taskEl.appendChild(checkbox); taskEl.appendChild(span);
+
+taskEl.addEventListener('click',()=>{
+if(selectedTask) selectedTask.classList.remove('selected');
+selectedTask=taskEl; taskEl.classList.add('selected');
+});
+
+tasksDiv.appendChild(taskEl);
+totalCount++; if(task.done) doneCount++;
+});
+
+card.appendChild(tasksDiv);
+board.appendChild(card);
+Sortable.create(tasksDiv,{animation:150});
+});
+
+document.getElementById('summaryCounts').textContent=`${doneCount} / ${totalCount}`;
+}
+
+// FILTERS
+document.querySelectorAll('.filter-btn').forEach(btn=>{
+btn.addEventListener('click',()=>{
+currentFilter=btn.dataset.filter;
+document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+btn.classList.add('active');
+renderBoard();
+});
+});
+
+// DATE PICKER
+datePicker.addEventListener('change',()=>{loadData(datePicker.value); renderBoard();});
+loadData(); renderBoard();
+showToast('Checklist carregado!');
+</script>
+</body>
+</html>
